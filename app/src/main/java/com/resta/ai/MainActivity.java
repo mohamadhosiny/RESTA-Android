@@ -1,14 +1,13 @@
 package com.resta.ai;
 
-import android.app.Activity;
-import android.os.Bundle;
-import android.os.Build;
 import android.Manifest;
-import android.content.SharedPreferences;
+import android.app.Activity;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.media.MediaRecorder;
+import android.os.Build;
+import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -18,110 +17,78 @@ import java.io.File;
 
 public class MainActivity extends Activity {
 
-    private TextView status;
-    private Button recordButton;
+    private static final int AUDIO_PERMISSION_CODE = 1001;
 
     private MediaRecorder recorder;
     private boolean recording = false;
 
+    private TextView status;
+    private Button recordButton;
+
     private File tempFile;
-    private File audioFile;
-
-    private SharedPreferences preferences;
-
-    private static final int AUDIO_PERMISSION = 100;
+    private File voiceFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        preferences = getSharedPreferences(
-            "RESTA_SETTINGS",
-            MODE_PRIVATE
-        );
+        createInterface();
 
-        audioFile = new File(getFilesDir(), "owner_voice.m4a");
+        voiceFile = new File(getFilesDir(), "owner_voice.m4a");
         tempFile = new File(getFilesDir(), "owner_voice_temp.m4a");
-
-        showHome();
     }
 
-    private void showHome() {
+    private void createInterface() {
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
-        layout.setPadding(35, 35, 35, 35);
-        layout.setBackgroundColor(Color.rgb(15, 23, 42));
+        layout.setPadding(32, 32, 32, 32);
+
+        layout.setBackgroundColor(0xFF101820);
 
         TextView title = new TextView(this);
         title.setText("رستا");
-        title.setTextSize(38);
-        title.setTextColor(Color.WHITE);
+        title.setTextSize(32);
+        title.setTextColor(0xFFFFFFFF);
         title.setGravity(Gravity.CENTER);
 
-        TextView description = new TextView(this);
-        description.setText(
-            "دستیار هوشمند فارسی شما\n\n" +
-            "برای ثبت نمونه صدا، دکمه زیر را بزنید.\n" +
-            "دسترسی میکروفون لازم است."
-        );
-        description.setTextSize(18);
-        description.setTextColor(Color.WHITE);
-        description.setGravity(Gravity.CENTER);
-        description.setPadding(10, 35, 10, 35);
-
         status = new TextView(this);
-        status.setTextColor(Color.rgb(125, 211, 252));
-        status.setTextSize(16);
+        status.setText("برای ضبط صدای نمونه آماده‌ام.");
+        status.setTextSize(18);
+        status.setTextColor(0xFFFFFFFF);
         status.setGravity(Gravity.CENTER);
-
-        updateStatus();
+        status.setPadding(0, 40, 0, 40);
 
         recordButton = new Button(this);
-        recordButton.setText("شروع ثبت صدا");
+        recordButton.setText("شروع ضبط صدا");
 
         recordButton.setOnClickListener(v -> {
+
             if (recording) {
                 stopRecording();
             } else {
-                checkPermission();
+                checkPermissionAndStart();
             }
+
         });
 
         layout.addView(title);
-        layout.addView(description);
         layout.addView(status);
         layout.addView(recordButton);
 
         setContentView(layout);
     }
 
-    private void updateStatus() {
-
-        if (status == null) return;
-
-        boolean saved = preferences.getBoolean(
-            "voice_recorded",
-            false
-        );
-
-        status.setText(
-            saved
-                ? "نمونه صدای اولیه ذخیره شده است."
-                : "هنوز نمونه صدایی ثبت نشده است."
-        );
-    }
-
-    private void checkPermission() {
+    private void checkPermissionAndStart() {
 
         if (Build.VERSION.SDK_INT >= 23 &&
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
 
             requestPermissions(
-                new String[]{Manifest.permission.RECORD_AUDIO},
-                AUDIO_PERMISSION
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    AUDIO_PERMISSION_CODE
             );
 
         } else {
@@ -131,42 +98,35 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(
-        int requestCode,
-        String[] permissions,
-        int[] grantResults
-    ) {
+            int requestCode,
+            String[] permissions,
+            int[] grantResults) {
 
         super.onRequestPermissionsResult(
-            requestCode,
-            permissions,
-            grantResults
+                requestCode,
+                permissions,
+                grantResults
         );
 
-        if (requestCode == AUDIO_PERMISSION) {
+        if (requestCode == AUDIO_PERMISSION_CODE) {
 
             if (grantResults.length > 0 &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED) {
 
                 startRecording();
 
             } else {
 
-                Toast.makeText(
-                    this,
-                    "اجازه دسترسی به میکروفون داده نشد.",
-                    Toast.LENGTH_LONG
-                ).show();
+                status.setText("مجوز ضبط صدا داده نشد.");
             }
         }
     }
 
     private void startRecording() {
 
-        try {
+        releaseRecorder();
 
-            if (recorder != null) {
-                releaseRecorder();
-            }
+        try {
 
             if (tempFile.exists()) {
                 tempFile.delete();
@@ -179,23 +139,19 @@ public class MainActivity extends Activity {
             }
 
             recorder.setAudioSource(
-                MediaRecorder.AudioSource.MIC
+                    MediaRecorder.AudioSource.MIC
             );
 
             recorder.setOutputFormat(
-                MediaRecorder.OutputFormat.MPEG_4
+                    MediaRecorder.OutputFormat.MPEG_4
             );
 
             recorder.setAudioEncoder(
-                MediaRecorder.AudioEncoder.AAC
-            );
-
-            recorder.setAudioOutputFormat(
-                MediaRecorder.OutputFormat.MPEG_4
+                    MediaRecorder.AudioEncoder.AAC
             );
 
             recorder.setOutputFile(
-                tempFile.getAbsolutePath()
+                    tempFile.getAbsolutePath()
             );
 
             recorder.prepare();
@@ -209,19 +165,18 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
 
             recording = false;
-
             releaseRecorder();
 
             if (tempFile.exists()) {
                 tempFile.delete();
             }
 
-            status.setText("ضبط صدا شروع نشد.");
+            status.setText("شروع ضبط با خطا مواجه شد.");
 
             Toast.makeText(
-                this,
-                "خطا در شروع ضبط. مجوز میکروفون را بررسی کنید.",
-                Toast.LENGTH_LONG
+                    this,
+                    "خطا در شروع ضبط صدا.",
+                    Toast.LENGTH_LONG
             ).show();
         }
     }
@@ -232,16 +187,16 @@ public class MainActivity extends Activity {
             return;
         }
 
-        boolean success = false;
+        boolean saved = false;
 
         try {
 
             recorder.stop();
-            success = true;
+            saved = tempFile.exists() && tempFile.length() > 1024;
 
         } catch (RuntimeException e) {
 
-            success = false;
+            saved = false;
 
         } finally {
 
@@ -249,41 +204,32 @@ public class MainActivity extends Activity {
             releaseRecorder();
         }
 
-        if (success &&
-            tempFile.exists() &&
-            tempFile.length() > 1024) {
+        if (saved) {
 
-            if (audioFile.exists()) {
-                audioFile.delete();
+            if (voiceFile.exists()) {
+                voiceFile.delete();
             }
 
-            boolean renamed = tempFile.renameTo(audioFile);
+            boolean renamed = tempFile.renameTo(voiceFile);
 
             if (renamed) {
 
-                preferences.edit()
-                    .putBoolean("voice_recorded", true)
-                    .apply();
-
-                status.setText(
-                    "نمونه صدا با موفقیت ذخیره شد.\n" +
-                    "شناسایی هویت صوتی هنوز فعال نیست."
-                );
+                status.setText("صدای نمونه با موفقیت ذخیره شد.");
 
                 Toast.makeText(
-                    this,
-                    "نمونه صدا ذخیره شد.",
-                    Toast.LENGTH_LONG
+                        this,
+                        "ضبط صدا ذخیره شد.",
+                        Toast.LENGTH_LONG
                 ).show();
 
             } else {
 
-                status.setText("ذخیره فایل انجام نشد.");
+                status.setText("خطا در ذخیره فایل صدا.");
 
                 Toast.makeText(
-                    this,
-                    "خطا در ذخیره فایل صدا.",
-                    Toast.LENGTH_LONG
+                        this,
+                        "خطا در ذخیره فایل صدا.",
+                        Toast.LENGTH_LONG
                 ).show();
             }
 
@@ -294,7 +240,7 @@ public class MainActivity extends Activity {
             }
 
             status.setText(
-                "ضبط کامل نشد. دوباره تلاش کنید."
+                    "ضبط کامل نشد. دوباره تلاش کنید."
             );
         }
 
